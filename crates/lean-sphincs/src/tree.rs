@@ -93,6 +93,7 @@ fn build_subtree(
     let (height, index) = position;
     let (node, selected_secret) = if height == 0 {
         let (leaf, secret) = tree_leaf(address, seed, kind, index);
+        //only the selected leaf return secret
         (leaf, if index == target { secret } else { B128::ZERO })
     } else {
         let child_height = height - 1;

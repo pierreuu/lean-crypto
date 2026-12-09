@@ -10,13 +10,18 @@ repository.workspace = true
 keywords = ["ethereum", "post-quantum", "sphincs", "cryptography", "no-std"]
 categories = ["cryptography", "no-std"]
 
+
+
 [dependencies]
 alloy-primitives.workspace = true
-
+env_logger.workspace = true
+log = "0.4.35"
+num = "0.4"
 [target.'cfg(target_arch = "x86_64")'.dependencies]
 wide.workspace = true
 
 [dev-dependencies]
+alloy-primitives = { workspace = true, features = ["getrandom"] }
 serde.workspace = true
 serde_json.workspace = true
 

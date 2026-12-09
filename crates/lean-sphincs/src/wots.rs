@@ -6,6 +6,7 @@ use crate::{
     signature::Reader,
 };
 use alloy_primitives::{B128, B256, Keccak256};
+use log::info;
 
 // FIPS 205 chain/key domains and leanSPHINCS's WOTS+C encoding domain.
 const WOTS_CHAIN: u32 = 0;
@@ -191,13 +192,17 @@ fn chain_start(address: &mut HashContext, seed: &B256, key_pair: u32, chain: u32
 pub(crate) fn public_leaf(address: &mut HashContext, seed: &B256, key_pair: u32) -> B128 {
     address.set_domain(WOTS_PUBLIC_KEY, key_pair);
     let mut ends = address.accumulator();
+    // let mut absorbed = 48usize;
     let mut chain = 0;
     while chain < WOTS_CHAINS {
         let node = chain_start(address, seed, key_pair, chain as u32);
         let node = walk_chain(address, chain as u32, 0, CHAIN_END, node);
         ends.update(node);
+        // absorbed += node.len();             // 每条链 16 字节
         chain += 1;
     }
+    // info!("public_leaf: ends absorbed {absorbed} bytes");
+
     truncate(ends.finalize())
 }
 
@@ -210,8 +215,11 @@ pub(crate) fn sign(
     counter_limit: u64,
 ) -> Option<()> {
     address.set_domain(WOTS_ENCODING, key_pair);
+    info!("message:{}", message);
+
     // The least admissible counter is required for deterministic signing.
     let (counter, digits) = find_encoding(address, message, counter_limit)?;
+    info!("digits:{:?}", digits);
     output[..4].copy_from_slice(&counter.to_be_bytes());
     let mut chain = 0;
     while chain < WOTS_CHAINS {

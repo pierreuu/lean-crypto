@@ -6,6 +6,9 @@ use crate::{
     signature::Reader,
 };
 use alloy_primitives::{B128, B256, Keccak256};
+use log::info;
+use num::{BigUint, One, Zero};
+use num::bigint::ToBigUint;
 
 // FIPS 205 address domains for FORS nodes and root compression.
 const FORS_TREE: u32 = 3;
@@ -121,12 +124,17 @@ pub(crate) fn sign(
     address.set_domain(FORS_PUBLIC_KEY, key_pair);
     let mut roots = address.accumulator();
     let mut tree_index = 0;
+    let mut tree_path = BigUint::from_bytes_be(&digest[0..30]);
+
     while tree_index < FORS_TREES {
         let bit = tree_index * FORS_HEIGHT as usize;
         let at = bit / 8;
         let field = u32::from_be_bytes([0, digest[at], digest[at + 1], digest[at + 2]]);
         let selected = (field >> (24 - FORS_HEIGHT - (bit % 8) as u32)) & ((1 << FORS_HEIGHT) - 1);
         let mut path = [B128::ZERO; FORS_HEIGHT as usize];
+        info!("path:{}", (tree_path.clone() >> 230u32) % 1024u32);
+        tree_path <<= 10u32;
+        info!("fors tree {}, selected leaf node index:{}", tree_index, selected);
         let (root, secret) = crate::tree::build_tree(
             address,
             seed,
@@ -138,6 +146,7 @@ pub(crate) fn sign(
             selected,
             &mut path,
         );
+        info!("fors tree {}, selected leaf node path:{:?}", tree_index, path );
         let opening =
             &mut output[tree_index * FORS_OPENING_BYTES..(tree_index + 1) * FORS_OPENING_BYTES];
         opening[..NODE_BYTES].copy_from_slice(secret.as_slice());

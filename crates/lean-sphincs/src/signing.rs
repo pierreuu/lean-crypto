@@ -9,6 +9,7 @@ use crate::{
 };
 use alloy_primitives::{B128, B256, keccak256_uncached};
 use core::fmt;
+use log::info;
 
 const COUNTER_LIMIT: u64 = 1 << 32;
 
@@ -110,6 +111,7 @@ fn sign_with_limit(
     let mut index = u64::from((tree_index << 8) | u32::from(digest[33]));
     let mut serialized = Signature::ZERO;
     serialized[..NODE_BYTES].copy_from_slice(rho.as_slice());
+    info!("fors index: {}", tree_index);
     address.set_tree(0, u64::from(tree_index));
     let mut node = fors::sign(
         &mut address,
@@ -120,9 +122,12 @@ fn sign_with_limit(
     );
     let mut offset = NODE_BYTES + FORS_BYTES;
     let mut layer = 0;
+    info!("index:{}", index);
     while layer < LAYER_HEIGHTS.len() {
         let height = LAYER_HEIGHTS[layer];
         let leaf = crate::params::take_layer(&mut index, height);
+        info!("layer{} leaf:{}",layer, leaf);
+
         address.set_tree(layer as u32, index);
         let layer_bytes = WOTS_BYTES + height as usize * NODE_BYTES;
         let output = &mut serialized[offset..offset + layer_bytes];
@@ -137,6 +142,7 @@ fn sign_with_limit(
         .ok_or(SignError::CounterExhausted { layer: layer as u8 })?;
         let mut path = [B128::ZERO; MAX_TREE_HEIGHT];
         if layer == LAYER_HEIGHTS.len() - 1 {
+            // top tree already build on TopTree::new. just get the leaf path siblings node from top. need not build again
             path = top.path(leaf);
         } else {
             node = build_xmss(

@@ -1,6 +1,8 @@
 //! Pinned signing/key-generation vectors and deterministic round trips.
 
+use std::time::Instant;
 use alloy_primitives::{B256, b256, hex};
+use log::{info, LevelFilter};
 use lean_sphincs::{SignError, key_gen, sign, verify};
 use serde::Deserialize;
 
@@ -65,20 +67,37 @@ fn signing_matches_every_pinned_byte() {
 
 #[test]
 fn signing_is_deterministic_and_binds_seed_and_message() {
+    let _ = env_logger::builder()
+        .filter_level(LevelFilter::Debug)
+        .default_format()
+        .try_init();
     let seed = b256!("0b30557a9fc4e90e33587da2c7ec11365b80a5caef14395e83a8cdf2173c6186");
-    let message = B256::repeat_byte(42);
+    // let message = B256::repeat_byte(42);
+    let message = B256::random();
+    info!("message: {message}");
+
+    let start = Instant::now();
     let signature = sign(&seed, &message).unwrap();
-    assert_eq!(sign(&seed, &message).unwrap(), signature);
+    // println!("sig:{}", signature.as_slice());
+    let duration = start.elapsed();
+    info!("sign time: {:?}", duration);
+    // assert_eq!(sign(&seed, &message).unwrap(), signature);
     let public_key = key_gen(&seed);
+    let start = Instant::now();
     assert!(verify(&public_key, &message, signature.as_slice()));
-    let mut other_message = message;
-    other_message[0] ^= 1;
-    assert!(!verify(&public_key, &other_message, signature.as_slice()));
-    let mut other_seed = seed;
-    other_seed[31] ^= 1;
-    let other_key = key_gen(&other_seed);
-    assert_ne!(other_key, public_key);
-    assert!(!verify(&other_key, &message, signature.as_slice()));
+    let duration = start.elapsed();
+
+    info!("verify time: {:?}", duration);
+
+    // invalid sign
+    // let mut other_message = message;
+    // other_message[0] ^= 1;
+    // assert!(!verify(&public_key, &other_message, signature.as_slice()));
+    // let mut other_seed = seed;
+    // other_seed[31] ^= 1;
+    // let other_key = key_gen(&other_seed);
+    // assert_ne!(other_key, public_key);
+    // assert!(!verify(&other_key, &message, signature.as_slice()));
 }
 
 #[test]

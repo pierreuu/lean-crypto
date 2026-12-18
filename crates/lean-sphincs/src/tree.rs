@@ -6,7 +6,8 @@ use crate::{
     signature::Reader,
     wots,
 };
-use alloy_primitives::{B128, B256};
+use alloy_primitives::{hex, B128, B256};
+use log::info;
 
 pub(crate) fn climb(
     address: &mut HashContext,
@@ -19,7 +20,9 @@ pub(crate) fn climb(
     while level < height {
         level += 1;
         address.set_position(level, position >> 1);
-        node = address.hash_parent(&node, reader.take()?, position & 1 != 0);
+        let path = reader.take()?;
+        info!("path:{}", hex::encode(path));
+        node = address.hash_parent(&node, path, position & 1 != 0);
         position >>= 1;
     }
     Some(node)

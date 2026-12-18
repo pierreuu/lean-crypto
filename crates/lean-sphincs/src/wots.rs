@@ -215,16 +215,18 @@ pub(crate) fn sign(
     counter_limit: u64,
 ) -> Option<()> {
     address.set_domain(WOTS_ENCODING, key_pair);
-    info!("message:{}", message);
+    info!("tree sign message:{}", message);
 
     // The least admissible counter is required for deterministic signing.
     let (counter, digits) = find_encoding(address, message, counter_limit)?;
-    info!("digits:{:?}", digits);
+    info!("tree sign digits:{:?}", digits);
     output[..4].copy_from_slice(&counter.to_be_bytes());
     let mut chain = 0;
     while chain < WOTS_CHAINS {
         let node = chain_start(address, seed, key_pair, chain as u32);
         let node = walk_chain(address, chain as u32, 0, digits[chain], node);
+        info!("chain[{}]:{}",chain, node);
+
         output[4 + chain * NODE_BYTES..4 + (chain + 1) * NODE_BYTES]
             .copy_from_slice(node.as_slice());
         chain += 1;

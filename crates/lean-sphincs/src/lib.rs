@@ -28,6 +28,7 @@ mod verifier;
 mod wots;
 
 pub use alloy_primitives::B256;
+use log::info;
 pub use signing::{SignError, key_gen, sign};
 
 /// Size of a public key, encoded as `PK.seed || PK.root`.
@@ -37,7 +38,8 @@ pub const PUBLIC_KEY_BYTES: usize = 32;
 pub const MESSAGE_BYTES: usize = 32;
 
 /// Size of a complete serialized signature.
-pub const SIGNATURE_BYTES: usize = 7740;
+/// first 16 byte rho, fors tree num*176 +  3 layer merkle tree leaf 64 sec * 16+ (5+5+10)*16
+pub const SIGNATURE_BYTES: usize = 16 + 16*176 + 1028*3 + (5+5+10)*16;
 
 /// A complete serialized leanSPHINCS signature.
 pub type Signature = alloy_primitives::FixedBytes<SIGNATURE_BYTES>;
@@ -52,7 +54,12 @@ pub type Signature = alloy_primitives::FixedBytes<SIGNATURE_BYTES>;
 /// [`SIGNATURE_BYTES`]. Public-key and message lengths are enforced by [`B256`].
 /// The signature is read in place, and no heap allocation is performed.
 pub fn verify(public_key: &B256, message: &B256, signature: &[u8]) -> bool {
-    signature.len() == SIGNATURE_BYTES
-        && verifier::recover_root(public_key, message, signature)
-            .is_some_and(|root| root.as_slice() == &public_key[16..])
+    assert!(signature.len() == SIGNATURE_BYTES);
+     let recover =    verifier::recover_root(public_key, message, signature);
+       if let Some(root) = recover {
+          info!("recover root:{:?}", root.as_slice());
+          root.as_slice() == &public_key[16..]
+       } else {
+          false
+       }
 }

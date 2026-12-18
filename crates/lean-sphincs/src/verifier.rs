@@ -1,5 +1,11 @@
 //! Signature verification across the FORS key and three hypertree layers.
 
+#![no_std]
+#![forbid(unsafe_code)]
+#[cfg(test)]
+extern crate std;
+
+use log::info;
 use crate::{
     fors::recover_fors,
     hash::{HashContext, message_digest},
@@ -16,13 +22,20 @@ const HYPERTREE: u32 = 2;
 pub(super) fn recover_root(public_key: &B256, message: &B256, bytes: &[u8]) -> Option<B128> {
     let mut reader = Reader::new(bytes);
     let digest = message_digest(public_key, message, reader.take()?);
+    info!("verify digest:{:?}", digest);
+
     // FIPS 205 Algorithm 19: 30 FORS bytes, an 18-bit tree, then an 8-bit leaf.
     // The six unused high bits of byte 30 are deliberately discarded.
     let tree = u32::from_be_bytes([0, digest[30], digest[31], digest[32]]) & ((1 << 18) - 1);
     let mut index = u64::from((tree << 8) | u32::from(digest[33]));
+    info!("verify hole index: {}", index);
+
     let mut address = HashContext::new(public_key);
+    info!("verify fors index: {}", tree);
+
     address.set_tree(0, u64::from(tree));
     let mut node = recover_fors(&mut address, &mut reader, &digest, u32::from(digest[33]))?;
+    info!("verify fors node: {}", node);
 
     // Keep the three fallible layer calls outside a loop so the Rust-to-Lean
     // translation retains each early rejection as ordinary function control flow.
@@ -34,6 +47,8 @@ pub(super) fn recover_root(public_key: &B256, message: &B256, bytes: &[u8]) -> O
         LAYER_HEIGHTS[0],
         node,
     )?;
+    info!("verify layer[{}] node: {}",0,  node);
+
     node = recover_layer(
         &mut address,
         &mut reader,
@@ -42,6 +57,8 @@ pub(super) fn recover_root(public_key: &B256, message: &B256, bytes: &[u8]) -> O
         LAYER_HEIGHTS[1],
         node,
     )?;
+    info!("verify layer[{}] node: {}",1,  node);
+
     node = recover_layer(
         &mut address,
         &mut reader,
@@ -50,6 +67,9 @@ pub(super) fn recover_root(public_key: &B256, message: &B256, bytes: &[u8]) -> O
         LAYER_HEIGHTS[2],
         node,
     )?;
+    info!("verify layer[{}] node: {}",2,  node);
+
+    assert!(reader.is_empty() == true);
     reader.is_empty().then_some(node)
 }
 
@@ -66,5 +86,6 @@ fn recover_layer(
     address.set_tree(layer, *index);
     let node = recover_wots(address, reader, leaf, node)?;
     address.set_domain(HYPERTREE, 0);
+    info!("top tree leaf:{}, node:{}", leaf, node);
     climb(address, reader, leaf, height, node)
 }

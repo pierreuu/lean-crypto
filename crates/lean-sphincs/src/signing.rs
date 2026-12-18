@@ -103,12 +103,16 @@ fn sign_with_limit(
     public_key[..NODE_BYTES].copy_from_slice(pk_seed.as_slice());
     let mut address = HashContext::new(&public_key);
     let top = TopTree::new(&mut address, seed);
+    info!("top root:{:?}", top.root().as_slice());
     public_key[NODE_BYTES..].copy_from_slice(top.root().as_slice());
 
     let rho = randomizer(&sk_prf, &pk_seed, message);
     let digest = message_digest(&public_key, message, &rho.0);
+    info!("prove digest:{:?}", digest);
     let tree_index = u32::from_be_bytes([0, digest[30], digest[31], digest[32]]) & ((1 << 18) - 1);
     let mut index = u64::from((tree_index << 8) | u32::from(digest[33]));
+    info!("hole index: {}", index);
+
     let mut serialized = Signature::ZERO;
     serialized[..NODE_BYTES].copy_from_slice(rho.as_slice());
     info!("fors index: {}", tree_index);
@@ -120,6 +124,8 @@ fn sign_with_limit(
         u32::from(digest[33]),
         &mut serialized[NODE_BYTES..NODE_BYTES + FORS_BYTES],
     );
+        info!("fors node: {}", node);
+
     let mut offset = NODE_BYTES + FORS_BYTES;
     let mut layer = 0;
     info!("index:{}", index);
@@ -144,6 +150,8 @@ fn sign_with_limit(
         if layer == LAYER_HEIGHTS.len() - 1 {
             // top tree already build on TopTree::new. just get the leaf path siblings node from top. need not build again
             path = top.path(leaf);
+            info!("layer[{}] path: {:?}",layer,  path);
+
         } else {
             node = build_xmss(
                 &mut address,
@@ -152,6 +160,8 @@ fn sign_with_limit(
                 leaf,
                 &mut path[..height as usize],
             );
+            info!("layer[{}] node: {}",layer,  node);
+
         }
         crate::signature::write_nodes(&mut output[WOTS_BYTES..], &path);
         offset += layer_bytes;

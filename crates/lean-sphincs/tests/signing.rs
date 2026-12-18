@@ -72,17 +72,20 @@ fn signing_is_deterministic_and_binds_seed_and_message() {
         .default_format()
         .try_init();
     let seed = b256!("0b30557a9fc4e90e33587da2c7ec11365b80a5caef14395e83a8cdf2173c6186");
-    // let message = B256::repeat_byte(42);
-    let message = B256::random();
+    let message = B256::repeat_byte(42);
+    // let message = B256::random();
     info!("message: {message}");
 
     let start = Instant::now();
     let signature = sign(&seed, &message).unwrap();
-    // println!("sig:{}", signature.as_slice());
+    let sig_len = signature.as_slice().len();
+    println!("sig[{}]:{:?}", sig_len,signature.as_slice());
+    // panic!("test");
     let duration = start.elapsed();
     info!("sign time: {:?}", duration);
     // assert_eq!(sign(&seed, &message).unwrap(), signature);
     let public_key = key_gen(&seed);
+    println!("verify public_key:{}", public_key);
     let start = Instant::now();
     assert!(verify(&public_key, &message, signature.as_slice()));
     let duration = start.elapsed();
